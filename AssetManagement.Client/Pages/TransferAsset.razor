@@ -1,0 +1,194 @@
+﻿@page "/assets/{AssetId:int}/transfer"
+
+@using System.Net.Http.Json
+@using AssetManagement.Contracts.AssetTransfers
+@using AssetManagement.Contracts.Users
+@using Microsoft.AspNetCore.Authorization
+
+@attribute [Authorize(Roles = "Admin,Manager")]
+
+@inject HttpClient Http
+@inject NavigationManager Navigation
+
+<PageTitle>Transfer Asset</PageTitle>
+
+<h3>Transfer Asset</h3>
+
+<p>
+    Asset ID: <strong>@AssetId</strong>
+</p>
+
+@if (_isLoading)
+{
+    <p>Loading users...</p>
+}
+else
+{
+    <EditForm Model="_request"
+              OnValidSubmit="TransferAsync"
+              FormName="transfer-asset-form">
+
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <div class="mb-3">
+            <label for="toUser"
+                   class="form-label">
+                Transfer To
+            </label>
+
+            <InputSelect id="toUser"
+                         class="form-select"
+                         @bind-Value="_request.ToUserId">
+
+                <option value="">
+                    -- Select destination user --
+                </option>
+
+                @foreach (AssignableUserResponse user
+                            in _users)
+                {
+                    <option value="@user.UserId">
+                        @user.FullName (@user.Email)
+                    </option>
+                }
+
+        </InputSelect>
+
+        <ValidationMessage For="@(() => _request.ToUserId)" />
+    </div>
+
+    <div class="mb-3">
+        <label for="toLocation"
+               class="form-label">
+            Destination Location
+        </label>
+
+        <InputText id="toLocation"
+                   class="form-control"
+                   @bind-Value="_request.ToLocation" />
+
+        <ValidationMessage For="@(() => _request.ToLocation)" />
+    </div>
+
+    <div class="mb-3">
+        <label for="notes"
+               class="form-label">
+            Transfer Notes
+        </label>
+
+        <InputTextArea id="notes"
+                       class="form-control"
+                       rows="4"
+                       @bind-Value="_request.Notes" />
+
+        <ValidationMessage For="@(() => _request.Notes)" />
+    </div>
+
+    <button type="submit"
+            class="btn btn-primary"
+            disabled="@_isSubmitting">
+
+        @(_isSubmitting
+                ? "Transferring..."
+                : "Transfer Asset")
+    </button>
+
+        <button type="button"
+                class="btn btn-secondary ms-2"
+                @onclick="Cancel">
+
+            Cancel
+        </button>
+    </EditForm>
+}
+
+@if (!string.IsNullOrWhiteSpace(_errorMessage))
+{
+    <div class="alert alert-danger mt-3">
+        @_errorMessage
+    </div>
+}
+
+@code {
+    [Parameter]
+    public int AssetId { get; set; }
+
+    private readonly TransferAssetRequest _request =
+        new();
+
+    private List<AssignableUserResponse> _users =
+        [];
+
+    private bool _isLoading = true;
+    private bool _isSubmitting;
+    private string? _errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadUsersAsync();
+    }
+
+    private async Task LoadUsersAsync()
+    {
+        _isLoading = true;
+        _errorMessage = null;
+
+        try
+        {
+            _users =
+                await Http.GetFromJsonAsync<
+                    List<AssignableUserResponse>>(
+                        "api/asset-assignees")
+                ?? [];
+        }
+        catch (Exception exception)
+        {
+            _errorMessage =
+                $"Unable to load users: {exception.Message}";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task TransferAsync()
+    {
+        _isSubmitting = true;
+        _errorMessage = null;
+
+        try
+        {
+            using HttpResponseMessage response =
+                await Http.PostAsJsonAsync(
+                    $"api/assets/{AssetId}/transfers",
+                    _request);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _errorMessage =
+                    await response.Content
+                        .ReadAsStringAsync();
+
+                return;
+            }
+
+            Navigation.NavigateTo("/assets");
+        }
+        catch (Exception exception)
+        {
+            _errorMessage =
+                $"Unable to transfer asset: {exception.Message}";
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+
+    private void Cancel()
+    {
+        Navigation.NavigateTo("/assets");
+    }
+}

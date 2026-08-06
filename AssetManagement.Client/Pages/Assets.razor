@@ -1,0 +1,611 @@
+﻿@page "/assets"
+
+@using AssetManagement.Client.Services
+@using AssetManagement.Contracts.Assets
+@using AssetManagement.Contracts.Common
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+
+@attribute [Authorize]
+
+@inject IAssetApiService AssetApiService
+@inject IJSRuntime JSRuntime
+
+<PageTitle>Assets</PageTitle>
+
+<h1>Assets</h1>
+
+<div class="mb-3">
+    <AuthorizeView Roles="Admin,Manager">
+        <Authorized>
+            <a class="btn btn-primary"
+               href="/assets/create">
+                Create Asset
+            </a>
+        </Authorized>
+    </AuthorizeView>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <h5 class="card-title">Search and Filters</h5>
+
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label">
+                    Search
+                </label>
+
+                <input class="form-control"
+                       placeholder="Tag, name, serial, model..."
+                       @bind="_query.SearchTerm"
+                       @bind:event="oninput" />
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label">
+                    Category
+                </label>
+
+                <select class="form-select"
+                        value="@CategoryValue"
+                        @onchange="CategoryChanged">
+
+                    <option value="">All categories</option>
+                    <option value="1">Laptop</option>
+                    <option value="2">Desktop</option>
+                    <option value="3">Monitor</option>
+                    <option value="4">Mobile Phone</option>
+                    <option value="5">Tablet</option>
+                    <option value="6">Printer</option>
+                    <option value="7">Network Device</option>
+                    <option value="8">Other</option>
+                </select>
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label">
+                    Status
+                </label>
+
+                <select class="form-select"
+                        value="@StatusValue"
+                        @onchange="StatusChanged">
+
+                    <option value="">All statuses</option>
+                    <option value="1">Available</option>
+                    <option value="2">Assigned</option>
+                    <option value="3">In Maintenance</option>
+                    <option value="4">Retired</option>
+                    <option value="5">Lost</option>
+                    <option value="6">Damaged</option>
+                </select>
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label">
+                    Location
+                </label>
+
+                <input class="form-control"
+                       placeholder="Example: Florida"
+                       @bind="_query.Location"
+                       @bind:event="oninput" />
+            </div>
+        </div>
+
+        <div class="mt-3">
+            <button class="btn btn-primary"
+                    disabled="@_isLoading"
+                    @onclick="ApplyFiltersAsync">
+                Apply Filters
+            </button>
+
+            <button class="btn btn-outline-secondary ms-2"
+                    disabled="@_isLoading"
+                    @onclick="ResetFiltersAsync">
+                Reset
+            </button>
+        </div>
+    </div>
+</div>
+
+@if (_isLoading)
+{
+    <p>Loading assets...</p>
+}
+else if (!string.IsNullOrWhiteSpace(_errorMessage))
+{
+    <div class="alert alert-danger">
+        @_errorMessage
+    </div>
+}
+else if (_pagedResult.TotalCount == 0)
+{
+    <div class="alert alert-info">
+        No assets matched the selected filters.
+    </div>
+}
+else
+{
+    <div class="d-flex justify-content-between
+                    align-items-center mb-2">
+
+        <div>
+            Showing
+            <strong>@FirstItemNumber</strong>
+            to
+            <strong>@LastItemNumber</strong>
+            of
+            <strong>@_pagedResult.TotalCount</strong>
+            assets
+        </div>
+
+        <div class="d-flex align-items-center">
+            <label class="me-2">Page size:</label>
+
+            <select class="form-select"
+                    style="width: auto"
+                    value="@_query.PageSize"
+                    @onchange="PageSizeChangedAsync">
+
+                <option value="5">5</option>
+                <option value="10">10</option>
+                <option value="20">20</option>
+                <option value="50">50</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-striped table-hover">
+            <thead>
+                <tr>
+                    <th>
+                        <button class="btn btn-link p-0"
+                                @onclick='() => SortAsync("assetTag")'>
+                            Asset Tag @SortIndicator("assetTag")
+                        </button>
+                    </th>
+
+                    <th>
+                        <button class="btn btn-link p-0"
+                                @onclick='() => SortAsync("name")'>
+                            Name @SortIndicator("name")
+                        </button>
+                    </th>
+
+                    <th>
+                        <button class="btn btn-link p-0"
+                                @onclick='() => SortAsync("category")'>
+                            Category @SortIndicator("category")
+                        </button>
+                    </th>
+
+                    <th>
+                        <button class="btn btn-link p-0"
+                                @onclick='() => SortAsync("status")'>
+                            Status @SortIndicator("status")
+                        </button>
+                    </th>
+
+                    <th>Manufacturer</th>
+
+                    <th>Model</th>
+
+                    <th>
+                        <button class="btn btn-link p-0"
+                                @onclick='() => SortAsync("location")'>
+                            Location @SortIndicator("location")
+                        </button>
+                    </th>
+
+                    <th>
+                        <button class="btn btn-link p-0"
+                                @onclick='() => SortAsync("purchasePrice")'>
+                            Purchase Price
+                            @SortIndicator("purchasePrice")
+                        </button>
+                    </th>
+
+                    <th>Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                @foreach (AssetResponse asset
+                            in _pagedResult.Items)
+                {
+                    <tr @key="asset.Id">
+                        <td>@asset.AssetTag</td>
+                        <td>@asset.Name</td>
+                        <td>@asset.Category</td>
+                        <td>@asset.Status</td>
+                        <td>@DisplayValue(asset.Manufacturer)</td>
+                        <td>@DisplayValue(asset.Model)</td>
+                        <td>@DisplayValue(asset.Location)</td>
+
+                        <td>
+                            @(asset.PurchasePrice.HasValue
+                                                ? asset.PurchasePrice.Value
+                                                .ToString("C")
+                                                : "-")
+                                                  </td>
+
+                        <td>
+                            <div class="d-flex flex-wrap gap-1">
+                                <a class="btn btn-sm btn-info"
+                                   href="@($"/assets/{asset.Id}")">
+                                    Details
+                                </a>
+
+                                <AuthorizeView Roles="Admin,Manager">
+                                    <Authorized>
+                                        <a class="btn btn-sm btn-warning"
+                                           href="@($"/assets/{asset.Id}/edit")">
+                                            Edit
+                                        </a>
+                                    </Authorized>
+                                </AuthorizeView>
+
+                                <AuthorizeView Roles="Admin">
+                                    <Authorized>
+                                        <button class="btn btn-sm btn-danger"
+                                                disabled="@(IsDeleting(asset.Id))"
+                                                @onclick="() => DeleteAssetAsync(asset)">
+
+                                            @(IsDeleting(asset.Id)
+                                                                                ? "Deleting..."
+                                                                                : "Delete")
+                                </button>
+                            </Authorized>
+                        </AuthorizeView>
+
+                                <AuthorizeView Roles="Admin,Manager">
+                                    <Authorized>
+                                        <a class="btn btn-sm btn-outline-primary"
+                                           href="@($"/assets/{asset.Id}/transfer")">
+                                            Transfer
+                                        </a>
+                                    </Authorized>
+                                </AuthorizeView>
+
+                                <AuthorizeView Roles="Admin,Auditor">
+                                    <Authorized>
+                                        <a class="btn btn-sm btn-outline-secondary"
+                                           href="@($"/assets/{asset.Id}/transfers/history")">
+                                            History
+                                        </a>
+                                    </Authorized>
+                                </AuthorizeView>
+                            </div>
+                        </td>
+                    </tr>
+                        }
+        </tbody>
+    </table>
+</div>
+
+<nav aria-label="Asset pages">
+    <ul class="pagination">
+
+        <li class="page-item
+                @(!_pagedResult.HasPreviousPage
+                                ? "disabled"
+                                : null)">
+
+            <button class="page-link"
+                    disabled="@(!_pagedResult.HasPreviousPage)"
+                    @onclick="PreviousPageAsync">
+                Previous
+            </button>
+        </li>
+
+        @for (int number = FirstPageButton;
+                number <= LastPageButton;
+                number++)
+            {
+                int pageNumber = number;
+
+                <li class="page-item
+                            @(pageNumber == _query.PageNumber
+                                            ? "active"
+                                            : null)">
+
+            <button class="page-link"
+                    @onclick="() => GoToPageAsync(pageNumber)">
+                @pageNumber
+            </button>
+        </li>
+                }
+
+        <li class="page-item
+                @(!_pagedResult.HasNextPage
+                                ? "disabled"
+                                : null)">
+
+            <button class="page-link"
+                    disabled="@(!_pagedResult.HasNextPage)"
+                    @onclick="NextPageAsync">
+                Next
+            </button>
+        </li>
+    </ul>
+</nav>
+}
+
+@code {
+    private AssetQueryRequest _query = new()
+    {
+        PageNumber = 1,
+        PageSize = 10,
+        SortBy = "assetTag",
+        SortDirection = "asc"
+    };
+
+    private PagedResult<AssetResponse> _pagedResult =
+        new()
+        {
+            Items = [],
+            PageNumber = 1,
+            PageSize = 10,
+            TotalCount = 0
+        };
+
+    private bool _isLoading = true;
+    private string? _errorMessage;
+    private int? _deletingAssetId;
+
+    private string CategoryValue =>
+        _query.CategoryId?.ToString() ??
+        string.Empty;
+
+    private string StatusValue =>
+        _query.StatusId?.ToString() ??
+        string.Empty;
+
+    private int FirstItemNumber =>
+        _pagedResult.TotalCount == 0
+            ? 0
+            : ((_pagedResult.PageNumber - 1) *
+                _pagedResult.PageSize) + 1;
+
+    private int LastItemNumber =>
+        Math.Min(
+            _pagedResult.PageNumber *
+            _pagedResult.PageSize,
+            _pagedResult.TotalCount);
+
+    private int FirstPageButton =>
+        Math.Max(
+            1,
+            _pagedResult.PageNumber - 2);
+
+    private int LastPageButton =>
+        Math.Min(
+            _pagedResult.TotalPages,
+            _pagedResult.PageNumber + 2);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAssetsAsync();
+    }
+
+    private async Task LoadAssetsAsync()
+    {
+        _isLoading = true;
+        _errorMessage = null;
+
+        try
+        {
+            _pagedResult =
+                await AssetApiService
+                    .GetPagedAsync(_query);
+        }
+        catch (Exception exception)
+        {
+            _errorMessage =
+                $"Unable to load assets: {exception.Message}";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void CategoryChanged(
+        ChangeEventArgs args)
+    {
+        _query.CategoryId =
+            int.TryParse(
+                args.Value?.ToString(),
+                out int categoryId)
+                ? categoryId
+                : null;
+    }
+
+    private void StatusChanged(
+        ChangeEventArgs args)
+    {
+        _query.StatusId =
+            int.TryParse(
+                args.Value?.ToString(),
+                out int statusId)
+                ? statusId
+                : null;
+    }
+
+    private async Task ApplyFiltersAsync()
+    {
+        _query.PageNumber = 1;
+        await LoadAssetsAsync();
+    }
+
+    private async Task ResetFiltersAsync()
+    {
+        _query = new AssetQueryRequest
+        {
+            PageNumber = 1,
+            PageSize = _query.PageSize,
+            SortBy = "assetTag",
+            SortDirection = "asc"
+        };
+
+        await LoadAssetsAsync();
+    }
+
+    private async Task SortAsync(string sortBy)
+    {
+        if (string.Equals(
+                _query.SortBy,
+                sortBy,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            _query.SortDirection =
+                string.Equals(
+                    _query.SortDirection,
+                    "asc",
+                    StringComparison.OrdinalIgnoreCase)
+                    ? "desc"
+                    : "asc";
+        }
+        else
+        {
+            _query.SortBy = sortBy;
+            _query.SortDirection = "asc";
+        }
+
+        _query.PageNumber = 1;
+
+        await LoadAssetsAsync();
+    }
+
+    private string SortIndicator(string sortBy)
+    {
+        if (!string.Equals(
+                _query.SortBy,
+                sortBy,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            return string.Empty;
+        }
+
+        return string.Equals(
+            _query.SortDirection,
+            "asc",
+            StringComparison.OrdinalIgnoreCase)
+            ? "▲"
+            : "▼";
+    }
+
+    private async Task PageSizeChangedAsync(
+        ChangeEventArgs args)
+    {
+        if (int.TryParse(
+                args.Value?.ToString(),
+                out int pageSize))
+        {
+            _query.PageSize = pageSize;
+            _query.PageNumber = 1;
+
+            await LoadAssetsAsync();
+        }
+    }
+
+    private async Task PreviousPageAsync()
+    {
+        if (!_pagedResult.HasPreviousPage)
+        {
+            return;
+        }
+
+        _query.PageNumber--;
+        await LoadAssetsAsync();
+    }
+
+    private async Task NextPageAsync()
+    {
+        if (!_pagedResult.HasNextPage)
+        {
+            return;
+        }
+
+        _query.PageNumber++;
+        await LoadAssetsAsync();
+    }
+
+    private async Task GoToPageAsync(
+        int pageNumber)
+    {
+        if (pageNumber < 1 ||
+            pageNumber > _pagedResult.TotalPages)
+        {
+            return;
+        }
+
+        _query.PageNumber = pageNumber;
+        await LoadAssetsAsync();
+    }
+
+    private bool IsDeleting(int assetId)
+    {
+        return _deletingAssetId == assetId;
+    }
+
+    private async Task DeleteAssetAsync(
+        AssetResponse asset)
+    {
+        bool confirmed =
+            await JSRuntime.InvokeAsync<bool>(
+                "confirm",
+                $"Delete asset {asset.AssetTag}?");
+
+        if (!confirmed)
+        {
+            return;
+        }
+
+        _deletingAssetId = asset.Id;
+        _errorMessage = null;
+
+        try
+        {
+            bool deleted =
+                await AssetApiService
+                    .DeleteAsync(asset.Id);
+
+            if (!deleted)
+            {
+                _errorMessage =
+                    $"Asset with ID {asset.Id} was not found.";
+
+                return;
+            }
+
+            if (_pagedResult.Items.Count == 1 &&
+                _query.PageNumber > 1)
+            {
+                _query.PageNumber--;
+            }
+
+            await LoadAssetsAsync();
+        }
+        catch (Exception exception)
+        {
+            _errorMessage =
+                $"Unable to delete asset: {exception.Message}";
+        }
+        finally
+        {
+            _deletingAssetId = null;
+        }
+    }
+
+    private static string DisplayValue(
+        string? value)
+    {
+        return string.IsNullOrWhiteSpace(value)
+            ? "-"
+            : value;
+    }
+}

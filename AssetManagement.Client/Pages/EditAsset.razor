@@ -1,0 +1,205 @@
+﻿@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize(Roles = "Admin,Manager")]
+@page "/assets/{Id:int}/edit"
+
+@using AssetManagement.Client.Services
+@using AssetManagement.Contracts.Assets
+
+@inject IAssetApiService AssetApiService
+@inject NavigationManager NavigationManager
+
+<PageTitle>Edit Asset</PageTitle>
+
+<h1>Edit Asset</h1>
+
+@if (isLoading)
+{
+    <p>Loading asset...</p>
+}
+else if (!string.IsNullOrWhiteSpace(loadError))
+{
+    <div class="alert alert-danger">
+        @loadError
+    </div>
+}
+else if (notFound)
+{
+    <div class="alert alert-warning">
+        Asset with ID @Id was not found.
+    </div>
+}
+else
+{
+    <EditForm Model="model"
+              OnValidSubmit="HandleValidSubmitAsync">
+
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <div class="mb-3">
+            <label class="form-label">Asset Tag</label>
+            <InputText class="form-control"
+                       @bind-Value="model.AssetTag" />
+            <ValidationMessage For="@(() => model.AssetTag)" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Asset Name</label>
+            <InputText class="form-control"
+                       @bind-Value="model.Name" />
+            <ValidationMessage For="@(() => model.Name)" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Category</label>
+            <InputSelect class="form-select"
+                         @bind-Value="model.Category">
+                <option value="0">-- Select category --</option>
+                <option value="1">Laptop</option>
+                <option value="2">Desktop</option>
+                <option value="3">Monitor</option>
+                <option value="4">Mobile Phone</option>
+                <option value="5">Tablet</option>
+                <option value="6">Printer</option>
+                <option value="7">Network Device</option>
+                <option value="8">Other</option>
+            </InputSelect>
+            <ValidationMessage For="@(() => model.Category)" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Serial Number</label>
+            <InputText class="form-control"
+                       @bind-Value="model.SerialNumber" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Manufacturer</label>
+            <InputText class="form-control"
+                       @bind-Value="model.Manufacturer" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Model</label>
+            <InputText class="form-control"
+                       @bind-Value="model.Model" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Purchase Date</label>
+            <InputDate class="form-control"
+                       @bind-Value="model.PurchaseDate" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Purchase Price</label>
+            <InputNumber class="form-control"
+                         @bind-Value="model.PurchasePrice" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Location</label>
+            <InputText class="form-control"
+                       @bind-Value="model.Location" />
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(saveError))
+        {
+            <div class="alert alert-danger">
+                @saveError
+            </div>
+        }
+
+        <button type="submit"
+                class="btn btn-primary"
+                disabled="@isSaving">
+            @(isSaving ? "Saving..." : "Save Changes")
+        </button>
+
+        <a class="btn btn-secondary ms-2"
+           href="/assets">
+            Cancel
+        </a>
+    </EditForm>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private readonly UpdateAssetRequest model = new();
+
+    private bool isLoading = true;
+    private bool isSaving;
+    private bool notFound;
+
+    private string? loadError;
+    private string? saveError;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            isLoading = true;
+
+            var asset = await AssetApiService.GetByIdAsync(Id);
+
+            if (asset is null)
+            {
+                notFound = true;
+                return;
+            }
+
+            model.AssetTag = asset.AssetTag;
+            model.Name = asset.Name;
+            model.Category = asset.CategoryId;
+            model.SerialNumber = asset.SerialNumber;
+            model.Manufacturer = asset.Manufacturer;
+            model.Model = asset.Model;
+            model.PurchaseDate = asset.PurchaseDate;
+            model.PurchasePrice = asset.PurchasePrice;
+            model.Location = asset.Location;
+        }
+        catch (Exception exception)
+        {
+            loadError =
+                $"Unable to load asset: {exception.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task HandleValidSubmitAsync()
+    {
+        try
+        {
+            isSaving = true;
+            saveError = null;
+
+            var updatedAsset =
+                await AssetApiService.UpdateAsync(
+                    Id,
+                    model);
+
+            if (updatedAsset is null)
+            {
+                notFound = true;
+                return;
+            }
+
+            NavigationManager.NavigateTo(
+                $"/assets/{Id}");
+        }
+        catch (Exception exception)
+        {
+            saveError =
+                $"Unable to update asset: {exception.Message}";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+}

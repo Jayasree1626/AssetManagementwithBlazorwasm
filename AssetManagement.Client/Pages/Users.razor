@@ -1,0 +1,283 @@
+﻿@page "/admin/users"
+
+@using System.Net.Http.Json
+@using AssetManagement.Contracts.Users
+@using Microsoft.AspNetCore.Authorization
+
+@attribute [Authorize(Roles = "Admin")]
+
+@inject HttpClient Http
+
+<PageTitle>User Management</PageTitle>
+
+<h3>User Management</h3>
+
+@if (_isLoading)
+{
+    <p>Loading users...</p>
+}
+else if (!string.IsNullOrWhiteSpace(_errorMessage))
+{
+    <div class="alert alert-danger">
+        @_errorMessage
+    </div>
+}
+else
+{
+    @if (!string.IsNullOrWhiteSpace(_successMessage))
+    {
+        <div class="alert alert-success">
+            @_successMessage
+        </div>
+    }
+
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>User</th>
+                <th>Email</th>
+                <th>Status</th>
+                <th>Roles</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            @foreach (UserResponse user in _users)
+            {
+                <tr>
+                    <td>
+                        @user.FirstName @user.LastName
+                    </td>
+
+                    <td>@user.Email</td>
+
+                    <td>
+                        @if (user.IsActive)
+                        {
+                            <span class="badge bg-success">
+                                Active
+                            </span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-secondary">
+                                Inactive
+                            </span>
+                        }
+                    </td>
+
+                    <td>
+                        @foreach (string role in _availableRoles)
+                        {
+                            <div class="form-check">
+                                <input class="form-check-input"
+                                       type="checkbox"
+                                       id="@($"{user.UserId}-{role}")"
+                                       checked="@IsRoleSelected(user.UserId, role)"
+                                       @onchange="args => ChangeRole(
+                                       user.UserId,
+                                                                      role,
+                                                                      Convert.ToBoolean(args.Value))" />
+
+                    <label class="form-check-label"
+                           for="@($"{user.UserId}-{role}")">
+                        @role
+                    </label>
+                </div>
+                                }
+                </td>
+
+                <td>
+                    <button class="btn btn-primary"
+                            disabled="@IsSaving(user.UserId)"
+                            @onclick="() => SaveRolesAsync(user)">
+
+                        @(IsSaving(user.UserId)
+                                            ? "Saving..."
+                                            : "Save Roles")
+                </button>
+            </td>
+        </tr>
+                }
+        </tbody>
+    </table>
+}
+
+@code {
+    private static readonly string[] _availableRoles =
+    [
+        "Admin",
+        "Manager",
+        "Employee",
+        "Auditor"
+    ];
+
+    private List<UserResponse> _users = [];
+
+    private readonly Dictionary<string, HashSet<string>>
+        _selectedRoles = new();
+
+    private string? _savingUserId;
+    private string? _errorMessage;
+    private string? _successMessage;
+    private bool _isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadUsersAsync();
+    }
+
+    private async Task LoadUsersAsync()
+    {
+        _isLoading = true;
+        _errorMessage = null;
+
+        try
+        {
+            _users =
+                await Http.GetFromJsonAsync<
+                    List<UserResponse>>(
+                        "api/users")
+                ?? [];
+
+            foreach (UserResponse user in _users)
+            {
+                _selectedRoles[user.UserId] =
+                    new HashSet<string>(
+                        user.Roles,
+                        StringComparer.OrdinalIgnoreCase);
+            }
+        }
+        catch (Exception exception)
+        {
+            _errorMessage =
+                $"Unable to load users: {exception.Message}";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private bool IsRoleSelected(
+        string userId,
+        string role)
+    {
+        return _selectedRoles.TryGetValue(
+                   userId,
+                   out HashSet<string>? roles)
+               &&
+               roles.Contains(role);
+    }
+
+    private void ChangeRole(
+        string userId,
+        string role,
+        bool selected)
+    {
+        if (!_selectedRoles.TryGetValue(
+                userId,
+                out HashSet<string>? roles))
+        {
+            roles = new HashSet<string>(
+                StringComparer.OrdinalIgnoreCase);
+
+            _selectedRoles[userId] = roles;
+        }
+
+        if (selected)
+        {
+            roles.Add(role);
+        }
+        else
+        {
+            roles.Remove(role);
+        }
+    }
+
+    private bool IsSaving(string userId)
+    {
+        return string.Equals(
+            _savingUserId,
+            userId,
+            StringComparison.Ordinal);
+    }
+
+    private async Task SaveRolesAsync(
+        UserResponse user)
+    {
+        _errorMessage = null;
+        _successMessage = null;
+
+        HashSet<string> selectedRoles =
+            _selectedRoles[user.UserId];
+
+        if (selectedRoles.Count == 0)
+        {
+            _errorMessage =
+                "Select at least one role.";
+            return;
+        }
+
+        _savingUserId = user.UserId;
+
+        try
+        {
+            var request =
+                new UpdateUserRolesRequest
+                {
+                    Roles = selectedRoles.ToList()
+                };
+
+            using HttpResponseMessage response =
+                await Http.PutAsJsonAsync(
+                    $"api/users/{user.UserId}/roles",
+                    request);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _errorMessage =
+                    await response.Content
+                        .ReadAsStringAsync();
+
+                return;
+            }
+
+            UserResponse? updatedUser =
+                await response.Content
+                    .ReadFromJsonAsync<UserResponse>();
+
+            if (updatedUser is not null)
+            {
+                int index =
+                    _users.FindIndex(
+                        item =>
+                            item.UserId ==
+                            updatedUser.UserId);
+
+                if (index >= 0)
+                {
+                    _users[index] = updatedUser;
+                }
+
+                _selectedRoles[updatedUser.UserId] =
+                    new HashSet<string>(
+                        updatedUser.Roles,
+                        StringComparer.OrdinalIgnoreCase);
+            }
+
+            _successMessage =
+                $"Roles updated for {user.Email}.";
+        }
+        catch (Exception exception)
+        {
+            _errorMessage =
+                $"Unable to update roles: {exception.Message}";
+        }
+        finally
+        {
+            _savingUserId = null;
+        }
+    }
+}

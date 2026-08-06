@@ -1,0 +1,198 @@
+﻿@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize(Roles = "Admin,Manager")]
+@page "/assets/create"
+
+@using AssetManagement.Client.Services
+@using AssetManagement.Contracts.Assets
+
+@inject IAssetApiService AssetApiService
+@inject NavigationManager NavigationManager
+
+<PageTitle>Create Asset</PageTitle>
+
+<h1>Create Asset</h1>
+
+<EditForm Model="model"
+          OnValidSubmit="HandleValidSubmitAsync">
+
+    <DataAnnotationsValidator />
+
+    <ValidationSummary />
+
+    <div class="mb-3">
+        <label for="assetTag"
+               class="form-label">
+            Asset Tag
+        </label>
+
+        <InputText id="assetTag"
+                   class="form-control"
+                   @bind-Value="model.AssetTag" />
+
+        <ValidationMessage For="@(() => model.AssetTag)" />
+    </div>
+
+    <div class="mb-3">
+        <label for="name"
+               class="form-label">
+            Asset Name
+        </label>
+
+        <InputText id="name"
+                   class="form-control"
+                   @bind-Value="model.Name" />
+
+        <ValidationMessage For="@(() => model.Name)" />
+    </div>
+
+    <div class="mb-3">
+        <label for="category"
+               class="form-label">
+            Category
+        </label>
+
+        <InputSelect id="category"
+                     class="form-select"
+                     @bind-Value="model.Category">
+
+            <option value="0">-- Select category --</option>
+            <option value="1">Laptop</option>
+            <option value="2">Desktop</option>
+            <option value="3">Monitor</option>
+            <option value="4">Mobile Phone</option>
+            <option value="5">Tablet</option>
+            <option value="6">Printer</option>
+            <option value="7">Network Device</option>
+            <option value="8">Other</option>
+        </InputSelect>
+
+        <ValidationMessage For="@(() => model.Category)" />
+    </div>
+
+    <div class="mb-3">
+        <label for="serialNumber"
+               class="form-label">
+            Serial Number
+        </label>
+
+        <InputText id="serialNumber"
+                   class="form-control"
+                   @bind-Value="model.SerialNumber" />
+
+        <ValidationMessage For="@(() => model.SerialNumber)" />
+    </div>
+
+    <div class="mb-3">
+        <label for="manufacturer"
+               class="form-label">
+            Manufacturer
+        </label>
+
+        <InputText id="manufacturer"
+                   class="form-control"
+                   @bind-Value="model.Manufacturer" />
+
+        <ValidationMessage For="@(() => model.Manufacturer)" />
+    </div>
+
+    <div class="mb-3">
+        <label for="model"
+               class="form-label">
+            Model
+        </label>
+
+        <InputText id="model"
+                   class="form-control"
+                   @bind-Value="model.Model" />
+
+        <ValidationMessage For="@(() => model.Model)" />
+    </div>
+
+    <div class="mb-3">
+        <label for="purchaseDate"
+               class="form-label">
+            Purchase Date
+        </label>
+
+        <InputDate id="purchaseDate"
+                   class="form-control"
+                   @bind-Value="model.PurchaseDate" />
+
+        <ValidationMessage For="@(() => model.PurchaseDate)" />
+    </div>
+
+    <div class="mb-3">
+        <label for="purchasePrice"
+               class="form-label">
+            Purchase Price
+        </label>
+
+        <InputNumber id="purchasePrice"
+                     class="form-control"
+                     @bind-Value="model.PurchasePrice" />
+
+        <ValidationMessage For="@(() => model.PurchasePrice)" />
+    </div>
+
+    <div class="mb-3">
+        <label for="location"
+               class="form-label">
+            Location
+        </label>
+
+        <InputText id="location"
+                   class="form-control"
+                   @bind-Value="model.Location" />
+
+        <ValidationMessage For="@(() => model.Location)" />
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert alert-danger">
+            @errorMessage
+        </div>
+    }
+
+    <button type="submit"
+            class="btn btn-primary"
+            disabled="@isSubmitting">
+        @(isSubmitting ? "Saving..." : "Create Asset")
+    </button>
+
+    <a href="/assets"
+       class="btn btn-secondary ms-2">
+        Cancel
+    </a>
+</EditForm>
+
+@code {
+    private readonly CreateAssetRequest model = new();
+
+    private bool isSubmitting;
+
+    private string? errorMessage;
+
+    private async Task HandleValidSubmitAsync()
+    {
+        try
+        {
+            isSubmitting = true;
+            errorMessage = null;
+
+            var createdAsset =
+                await AssetApiService.CreateAsync(model);
+
+            NavigationManager.NavigateTo("/assets");
+        }
+        catch (Exception exception)
+        {
+            errorMessage =
+                $"Unable to create asset: {exception.Message}";
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+}
