@@ -1,17 +1,20 @@
-using AssetManagement.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
-using AssetManagement.Application.Abstractions;
-using AssetManagement.Application.Services;
-using AssetManagement.Infrastructure.Repositories;
 using AssetManagement.Api.ExceptionHandling;
-using AssetManagement.Infrastructure.Identity;
-using Microsoft.AspNetCore.Identity;
-using AssetManagement.Infrastructure.Authentication;
-using System.Security.Claims;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.IdentityModel.Tokens;
+using AssetManagement.Application.Abstractions;
 using AssetManagement.Application.Authorization;
+using AssetManagement.Application.Services;
+using AssetManagement.Infrastructure.Authentication;
+using AssetManagement.Infrastructure.Data;
+using AssetManagement.Infrastructure.Identity;
+using AssetManagement.Infrastructure.Repositories;
 using AssetManagement.Infrastructure.Services;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authentication.Negotiate;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.Tokens;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -123,10 +126,19 @@ var signingKey =
         signingKeyBytes);
 
 builder.Services
-    .AddAuthentication(
-        JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
-    {
+    .AddAuthentication(options =>
+{
+// Normal API requests continue using the JWT cookie.
+options.DefaultAuthenticateScheme =
+    JwtBearerDefaults.AuthenticationScheme;
+
+options.DefaultChallengeScheme =
+    JwtBearerDefaults.AuthenticationScheme;
+})
+    .AddJwtBearer(
+        JwtBearerDefaults.AuthenticationScheme,
+        options =>
+        {
         options.TokenValidationParameters =
             new TokenValidationParameters
             {
@@ -158,7 +170,8 @@ builder.Services
                 return Task.CompletedTask;
             }
         };
-    });
+    })
+    .AddNegotiate();
 
 builder.Services.AddAuthorization(options =>
 {
@@ -208,6 +221,9 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<
     IAssetTransferService,
     AssetTransferService>();
+builder.Services.AddTransient<
+    IClaimsTransformation,
+    WindowsClaimsTransformation>();
 
 var app = builder.Build();
 app.UseExceptionHandler();
