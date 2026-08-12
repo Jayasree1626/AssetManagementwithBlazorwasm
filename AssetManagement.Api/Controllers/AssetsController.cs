@@ -11,7 +11,8 @@ namespace AssetManagement.Api.Controllers;
 
 [ApiController]
 [Route("api/assets")]
-[Authorize]
+[Authorize(
+    Policy = AppPolicies.HybridAuthenticated)]
 public sealed class AssetsController : ControllerBase
 {
     private readonly IAssetService _assetService;

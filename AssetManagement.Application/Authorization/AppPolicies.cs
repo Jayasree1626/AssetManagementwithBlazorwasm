@@ -13,4 +13,7 @@ public static class AppPolicies
 
     public const string AssetsAudit =
         "Assets.Audit";
+
+    public const string HybridAuthenticated =
+    "HybridAuthenticated";
 }

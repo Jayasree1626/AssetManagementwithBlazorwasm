@@ -1,5 +1,8 @@
 ﻿using AssetManagement.Application.Authorization;
+using AssetManagement.Infrastructure.Identity;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 
 namespace AssetManagement.Infrastructure.Authentication;
@@ -7,12 +10,21 @@ namespace AssetManagement.Infrastructure.Authentication;
 public sealed class WindowsClaimsTransformation
     : IClaimsTransformation
 {
-    public Task<ClaimsPrincipal> TransformAsync(
+    private readonly UserManager<ApplicationUser>
+        _userManager;
+
+    public WindowsClaimsTransformation(
+        UserManager<ApplicationUser> userManager)
+    {
+        _userManager = userManager;
+    }
+
+    public async Task<ClaimsPrincipal> TransformAsync(
         ClaimsPrincipal principal)
     {
         if (principal.Identity?.IsAuthenticated != true)
         {
-            return Task.FromResult(principal);
+            return principal;
         }
 
         var authenticationType =
@@ -36,49 +48,132 @@ public sealed class WindowsClaimsTransformation
 
         if (!isWindowsAuthentication)
         {
-            // Don't add Windows claims to JWT users.
-            return Task.FromResult(principal);
+            // JWT users aren't changed here.
+            return principal;
+        }
+
+        var windowsUserName =
+            principal.Identity.Name;
+
+        if (string.IsNullOrWhiteSpace(windowsUserName))
+        {
+            return principal;
         }
 
         var customIdentity =
-            new ClaimsIdentity("CustomClaims");
+            new ClaimsIdentity(
+                "ApplicationClaims",
+                ClaimTypes.Name,
+                ClaimTypes.Role);
 
         AddClaimIfMissing(
             principal,
             customIdentity,
             AppClaimTypes.WindowsUserName,
-            principal.Identity.Name ?? string.Empty);
+            windowsUserName);
 
-        AddClaimIfMissing(
-            principal,
-            customIdentity,
-            AppClaimTypes.EmployeeId,
-            "EMP-1001");
+        var applicationUser =
+            await _userManager.Users
+                .AsNoTracking()
+                .SingleOrDefaultAsync(user =>
+                    user.WindowsUserName ==
+                        windowsUserName);
 
-        AddClaimIfMissing(
-            principal,
-            customIdentity,
-            AppClaimTypes.Department,
-            "IT");
-
-        AddClaimIfMissing(
-            principal,
-            customIdentity,
-            AppClaimTypes.Permission,
-            "assets.read");
-
-        AddClaimIfMissing(
-            principal,
-            customIdentity,
-            AppClaimTypes.Permission,
-            "assets.manage");
-
-        if (customIdentity.Claims.Any())
+        if (applicationUser is null ||
+            !applicationUser.IsActive)
         {
+            // Windows authenticated the person, but the person
+            // isn't registered as an active application user.
             principal.AddIdentity(customIdentity);
+            return principal;
         }
 
-        return Task.FromResult(principal);
+        if (!string.IsNullOrWhiteSpace(
+                applicationUser.EmployeeId))
+        {
+            AddClaimIfMissing(
+                principal,
+                customIdentity,
+                AppClaimTypes.EmployeeId,
+                applicationUser.EmployeeId);
+        }
+
+        if (!string.IsNullOrWhiteSpace(
+                applicationUser.Department))
+        {
+            AddClaimIfMissing(
+                principal,
+                customIdentity,
+                AppClaimTypes.Department,
+                applicationUser.Department);
+        }
+
+        var roles =
+            await _userManager.GetRolesAsync(
+                applicationUser);
+
+        foreach (var role in roles)
+        {
+            AddClaimIfMissing(
+                principal,
+                customIdentity,
+                ClaimTypes.Role,
+                role);
+        }
+
+        var permissions =
+            GetPermissionsForRoles(roles);
+
+        foreach (var permission in permissions)
+        {
+            AddClaimIfMissing(
+                principal,
+                customIdentity,
+                AppClaimTypes.Permission,
+                permission);
+        }
+
+        principal.AddIdentity(customIdentity);
+
+        return principal;
+    }
+
+    private static IReadOnlySet<string>
+        GetPermissionsForRoles(
+            IEnumerable<string> roles)
+    {
+        var permissions =
+            new HashSet<string>(
+                StringComparer.OrdinalIgnoreCase);
+
+        foreach (var role in roles)
+        {
+            switch (role)
+            {
+                case AppRoles.Admin:
+                    permissions.Add("assets.read");
+                    permissions.Add("assets.manage");
+                    permissions.Add("assets.delete");
+                    permissions.Add("assets.audit");
+                    break;
+
+                case AppRoles.Manager:
+                    permissions.Add("assets.read");
+                    permissions.Add("assets.manage");
+                    break;
+
+                case AppRoles.Employee:
+                    permissions.Add("assets.read");
+                    break;
+
+                case AppRoles.Auditor:
+                    permissions.Add("assets.read");
+                    permissions.Add("assets.audit");
+                    break;
+            }
+        }
+
+        return permissions;
     }
 
     private static void AddClaimIfMissing(
@@ -87,12 +182,18 @@ public sealed class WindowsClaimsTransformation
         string claimType,
         string claimValue)
     {
-        var alreadyExists =
+        var existsInPrincipal =
             principal.HasClaim(
                 claimType,
                 claimValue);
 
-        if (!alreadyExists)
+        var existsInNewIdentity =
+            identity.HasClaim(
+                claimType,
+                claimValue);
+
+        if (!existsInPrincipal &&
+            !existsInNewIdentity)
         {
             identity.AddClaim(
                 new Claim(

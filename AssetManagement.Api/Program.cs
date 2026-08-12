@@ -15,6 +15,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
+using AppAuthenticationService = AssetManagement.Application.Abstractions.IAuthenticationService;
+using InfrastructureAuthenticationService = AssetManagement.Infrastructure.Authentication.AuthenticationService;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -82,8 +84,8 @@ builder.Services
 
 builder.Services.AddProblemDetails();
 builder.Services.AddScoped<
-    IAuthenticationService,
-    AuthenticationService>();
+    AppAuthenticationService,
+    InfrastructureAuthenticationService>();
 builder.Services.AddScoped<IdentitySeeder>();
 builder.Services.Configure<JwtOptions>(
     builder.Configuration.GetSection(
@@ -124,17 +126,37 @@ var signingKeyBytes =
 var signingKey =
     new SymmetricSecurityKey(
         signingKeyBytes);
+const string HybridAuthenticationScheme =
+    "Hybrid";
 
 builder.Services
     .AddAuthentication(options =>
 {
-// Normal API requests continue using the JWT cookie.
-options.DefaultAuthenticateScheme =
+    // Normal API requests continue using the JWT cookie.
+    options.DefaultAuthenticateScheme =
     JwtBearerDefaults.AuthenticationScheme;
 
 options.DefaultChallengeScheme =
     JwtBearerDefaults.AuthenticationScheme;
 })
+
+    .AddPolicyScheme(
+        HybridAuthenticationScheme,
+        "JWT or Windows Authentication",
+        options =>
+        {
+            options.ForwardDefaultSelector =
+                context =>
+                {
+                    var hasAccessToken =
+                        context.Request.Cookies
+                            .ContainsKey("access_token");
+
+                    return hasAccessToken
+                        ? JwtBearerDefaults.AuthenticationScheme
+                        : NegotiateDefaults.AuthenticationScheme;
+                };
+        })
     .AddJwtBearer(
         JwtBearerDefaults.AuthenticationScheme,
         options =>

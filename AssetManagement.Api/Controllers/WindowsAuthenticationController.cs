@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using AssetManagement.Application.Authorization;
+using System.Security.Claims;
 
 namespace AssetManagement.Api.Controllers;
 
@@ -14,10 +15,6 @@ public sealed class WindowsAuthenticationController
     [Authorize(
         AuthenticationSchemes =
             NegotiateDefaults.AuthenticationScheme)]
-    [HttpGet("me")]
-    [Authorize(
-    AuthenticationSchemes =
-        NegotiateDefaults.AuthenticationScheme)]
     public IActionResult GetCurrentWindowsUser()
     {
         var customClaimTypes = new[]
@@ -25,7 +22,8 @@ public sealed class WindowsAuthenticationController
         AppClaimTypes.WindowsUserName,
         AppClaimTypes.EmployeeId,
         AppClaimTypes.Department,
-        AppClaimTypes.Permission
+        AppClaimTypes.Permission,
+        ClaimTypes.Role
     };
 
         var customClaims = User.Claims
