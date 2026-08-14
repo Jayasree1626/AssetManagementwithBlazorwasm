@@ -88,6 +88,19 @@ public sealed class WindowsClaimsTransformation
             return principal;
         }
 
+        // Add the AspNetUsers.Id value to the principal.
+        //
+        // The workflow uses this claim for:
+        // RequestedByUserId
+        // ApproverUserId
+        // PerformedByUserId
+        // Notification.UserId
+        AddClaimIfMissing(
+            principal,
+            customIdentity,
+            ClaimTypes.NameIdentifier,
+            applicationUser.Id);
+
         if (!string.IsNullOrWhiteSpace(
                 applicationUser.EmployeeId))
         {

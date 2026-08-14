@@ -98,6 +98,226 @@ namespace AssetManagement.Infrastructure.Data.Migrations
                     b.ToTable("Assets", (string)null);
                 });
 
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AssetApproval", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("ActionedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ApproverUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("AssetRequestId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Comments")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Decision")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Stage")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApproverUserId", "Decision");
+
+                    b.HasIndex("AssetRequestId", "Sequence")
+                        .IsUnique();
+
+                    b.HasIndex("AssetRequestId", "Stage")
+                        .IsUnique();
+
+                    b.ToTable("AssetApprovals", (string)null);
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AssetRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("AssignedAssetId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("AssignedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("BusinessJustification")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("Category")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CurrentApprovalStage")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DepartmentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("EmployeeId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("PreferredModel")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("Priority")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RequestNumber")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("RequestedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int?>("ReturnToStage")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("SubmittedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssignedAssetId")
+                        .IsUnique()
+                        .HasFilter("[AssignedAssetId] IS NOT NULL");
+
+                    b.HasIndex("CurrentApprovalStage");
+
+                    b.HasIndex("DepartmentId");
+
+                    b.HasIndex("RequestNumber")
+                        .IsUnique();
+
+                    b.HasIndex("RequestedByUserId");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("SubmittedAtUtc");
+
+                    b.HasIndex("DepartmentId", "Status");
+
+                    b.ToTable("AssetRequests", (string)null);
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AssetRequestAudit", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int>("AssetRequestId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Details")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int>("NewStatus")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("OldStatus")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("PerformedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("PerformedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PerformedByUserId");
+
+                    b.HasIndex("Action", "PerformedAtUtc");
+
+                    b.HasIndex("AssetRequestId", "PerformedAtUtc");
+
+                    b.ToTable("AssetRequestAudits", (string)null);
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AssetRequestComment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AssetRequestId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Comment")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<bool>("IsSystemComment")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("AssetRequestId", "CreatedAtUtc");
+
+                    b.ToTable("AssetRequestComments", (string)null);
+                });
+
             modelBuilder.Entity("AssetManagement.Domain.Entities.AssetTransfer", b =>
                 {
                     b.Property<long>("Id")
@@ -146,6 +366,126 @@ namespace AssetManagement.Infrastructure.Data.Migrations
                     b.HasIndex("ToUserId");
 
                     b.ToTable("AssetTransfers", (string)null);
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.Department", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Departments", (string)null);
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.DepartmentApprover", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ApproverUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DepartmentId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<int>("Stage")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApproverUserId");
+
+                    b.HasIndex("DepartmentId", "Stage")
+                        .IsUnique();
+
+                    b.ToTable("DepartmentApprovers", (string)null);
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.Notification", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("AssetRequestId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsRead")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("ReadAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssetRequestId");
+
+                    b.HasIndex("UserId", "IsRead", "CreatedAtUtc");
+
+                    b.ToTable("Notifications", (string)null);
                 });
 
             modelBuilder.Entity("AssetManagement.Infrastructure.Identity.ApplicationUser", b =>
@@ -434,6 +774,57 @@ namespace AssetManagement.Infrastructure.Data.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AssetApproval", b =>
+                {
+                    b.HasOne("AssetManagement.Domain.Entities.AssetRequest", "AssetRequest")
+                        .WithMany("Approvals")
+                        .HasForeignKey("AssetRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AssetRequest");
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AssetRequest", b =>
+                {
+                    b.HasOne("AssetManagement.Domain.Entities.Asset", "AssignedAsset")
+                        .WithMany()
+                        .HasForeignKey("AssignedAssetId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AssetManagement.Domain.Entities.Department", "Department")
+                        .WithMany("AssetRequests")
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("AssignedAsset");
+
+                    b.Navigation("Department");
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AssetRequestAudit", b =>
+                {
+                    b.HasOne("AssetManagement.Domain.Entities.AssetRequest", "AssetRequest")
+                        .WithMany("AuditHistory")
+                        .HasForeignKey("AssetRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AssetRequest");
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AssetRequestComment", b =>
+                {
+                    b.HasOne("AssetManagement.Domain.Entities.AssetRequest", "AssetRequest")
+                        .WithMany("Comments")
+                        .HasForeignKey("AssetRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AssetRequest");
+                });
+
             modelBuilder.Entity("AssetManagement.Domain.Entities.AssetTransfer", b =>
                 {
                     b.HasOne("AssetManagement.Domain.Entities.Asset", "Asset")
@@ -443,6 +834,27 @@ namespace AssetManagement.Infrastructure.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Asset");
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.DepartmentApprover", b =>
+                {
+                    b.HasOne("AssetManagement.Domain.Entities.Department", "Department")
+                        .WithMany("Approvers")
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Department");
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.Notification", b =>
+                {
+                    b.HasOne("AssetManagement.Domain.Entities.AssetRequest", "AssetRequest")
+                        .WithMany("Notifications")
+                        .HasForeignKey("AssetRequestId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("AssetRequest");
                 });
 
             modelBuilder.Entity("AssetManagement.Infrastructure.Identity.RefreshToken", b =>
@@ -510,6 +922,24 @@ namespace AssetManagement.Infrastructure.Data.Migrations
             modelBuilder.Entity("AssetManagement.Domain.Entities.Asset", b =>
                 {
                     b.Navigation("TransferHistory");
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.AssetRequest", b =>
+                {
+                    b.Navigation("Approvals");
+
+                    b.Navigation("AuditHistory");
+
+                    b.Navigation("Comments");
+
+                    b.Navigation("Notifications");
+                });
+
+            modelBuilder.Entity("AssetManagement.Domain.Entities.Department", b =>
+                {
+                    b.Navigation("Approvers");
+
+                    b.Navigation("AssetRequests");
                 });
 
             modelBuilder.Entity("AssetManagement.Infrastructure.Identity.ApplicationUser", b =>

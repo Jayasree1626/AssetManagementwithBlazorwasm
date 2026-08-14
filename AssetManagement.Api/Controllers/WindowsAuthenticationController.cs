@@ -19,6 +19,7 @@ public sealed class WindowsAuthenticationController
     {
         var customClaimTypes = new[]
         {
+            ClaimTypes.NameIdentifier,
         AppClaimTypes.WindowsUserName,
         AppClaimTypes.EmployeeId,
         AppClaimTypes.Department,

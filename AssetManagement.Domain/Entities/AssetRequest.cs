@@ -137,4 +137,17 @@ public sealed class AssetRequest
     
     public ICollection<AssetRequestComment> Comments
     { get; set; } = new List<AssetRequestComment>();
+
+
+  
+    /// Contains the complete status-change and action history
+    /// for this request.
+   
+    public ICollection<AssetRequestAudit> AuditHistory
+    { get; set; } = new List<AssetRequestAudit>();
+
+    /// Contains notifications generated for this request.
+    
+    public ICollection<Notification> Notifications
+    { get; set; } = new List<Notification>();
 }

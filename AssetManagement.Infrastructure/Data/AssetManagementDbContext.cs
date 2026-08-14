@@ -23,6 +23,27 @@ public sealed class AssetManagementDbContext
     public DbSet<AssetTransfer> AssetTransfers =>
         Set<AssetTransfer>();
 
+    public DbSet<Department> Departments =>
+    Set<Department>();
+
+    public DbSet<AssetRequest> AssetRequests =>
+        Set<AssetRequest>();
+
+    public DbSet<AssetApproval> AssetApprovals =>
+        Set<AssetApproval>();
+
+    public DbSet<DepartmentApprover> DepartmentApprovers =>
+        Set<DepartmentApprover>();
+
+    public DbSet<AssetRequestComment> AssetRequestComments =>
+        Set<AssetRequestComment>();
+
+    public DbSet<AssetRequestAudit> AssetRequestAudits =>
+        Set<AssetRequestAudit>();
+
+    public DbSet<Notification> Notifications =>
+        Set<Notification>();
+
     protected override void OnModelCreating(
         ModelBuilder modelBuilder)
     {
